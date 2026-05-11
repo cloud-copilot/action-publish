@@ -1,0 +1,49 @@
+name: Cloud Copilot Publish
+
+description: Publish a Cloud Copilot npm package with shared semantic-release dependencies.
+
+branding:
+  icon: upload-cloud
+  color: blue
+
+inputs:
+  release-strategy:
+    description: Release versioning strategy. Use patch-only to preserve Cloud Copilot's current behavior, or semver for conventional semantic versioning.
+    required: false
+    default: patch-only
+  dry-run:
+    description: Run semantic-release in dry-run mode without publishing or writing release artifacts.
+    required: false
+    default: 'false'
+  update-version-file:
+    description: Optional path, relative to the repository root, for a generated JavaScript/TypeScript version file.
+    required: false
+    default: ''
+  version-export-name:
+    description: Export const name to write when update-version-file is set.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install shared publishing dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci
+
+    - name: Run semantic-release
+      shell: bash
+      env:
+        CLOUD_COPILOT_RELEASE_STRATEGY: ${{ inputs.release-strategy }}
+        CLOUD_COPILOT_UPDATE_VERSION_FILE: ${{ inputs.update-version-file }}
+        CLOUD_COPILOT_VERSION_EXPORT_NAME: ${{ inputs.version-export-name }}
+      run: |
+        set -euo pipefail
+
+        args=(--extends "${GITHUB_ACTION_PATH}/release.config.cjs")
+        if [[ "${{ inputs.dry-run }}" == "true" ]]; then
+          args+=(--dry-run)
+        fi
+
+        "${GITHUB_ACTION_PATH}/node_modules/.bin/semantic-release" "${args[@]}"
